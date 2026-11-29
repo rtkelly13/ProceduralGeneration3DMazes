@@ -5,7 +5,7 @@
 # Format:  <sha256>  <asset filename>
 #
 # Entries for superseded tags are kept deliberately: rolling GODOT_FORK_TAG back to
-# a previous release (see docs/WEB_EXPORT_ROADMAP.md → "Rollback") must not also
+# a previous release (see docs/WEB_EXPORT_UPSTREAM.md → "Rollback") must not also
 # require restoring a checksum line.
 #
 # To add an entry when bumping, see docs/WEB_EXPORT.md → "Updating the pinned editor".

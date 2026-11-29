@@ -5,9 +5,9 @@ on a static site (e.g. Vercel). **This path is experimental** and relies on a
 community-patched Godot build, because upstream Godot cannot yet export C#/.NET
 projects to the web.
 
-> 📍 **This document = how it works today.** For the plan to get onto officially
-> supported foundations — upstream status, exit criteria, staged migration, monitoring
-> cadence and rollback — see **[WEB_EXPORT_ROADMAP.md](./WEB_EXPORT_ROADMAP.md)**.
+> 📍 **This document = how it works today.** Upstream status, the criteria for calling the
+> export stable, the risks, the review cadence and rollback are in
+> **[WEB_EXPORT_UPSTREAM.md](./WEB_EXPORT_UPSTREAM.md)**.
 
 ## Why this is non-trivial
 
@@ -15,7 +15,7 @@ Godot's official HTML5/WebAssembly export supports **GDScript only**. The .NET
 (C#) web export is still unmerged upstream — .NET's WASM build expects to be the main
 module and doesn't support dynamic linking, so Godot can't load it.
 
-Status as of 2026-07-25 (see the [roadmap](./WEB_EXPORT_ROADMAP.md#1-where-things-actually-stand)
+Status as of 2026-07-25 (see [upstream status](./WEB_EXPORT_UPSTREAM.md#where-things-actually-stand)
 for the full picture and the dependency chain):
 
 - Tracking issue [#70796](https://github.com/godotengine/godot/issues/70796) — still open.
@@ -215,9 +215,9 @@ then checks a checksum is pinned for the target asset. All of that runs *before*
 
 ### Updating the pinned editor (fork bump)
 
-1. Pick the new fork release tag — a **stable** one
-   ([why](./WEB_EXPORT_ROADMAP.md#phase-1--track-upstream-releases-promptly-routine)) —
-   and confirm a matching `Godot.NET.Sdk` exists on NuGet.
+1. Pick the new fork release tag — a **stable** one: `dev`, `beta` and `rc` builds have no
+   upside for a hosted demo, and staying on the current stable line keeps the eventual switch
+   to the official export a small diff — and confirm a matching `Godot.NET.Sdk` exists on NuGet.
 2. Record the editor hash and **add** (don't replace) the line in
    `.github/editor-checksums.txt` — keeping old entries makes rollback a one-line
    revert:
@@ -240,10 +240,9 @@ then checks a checksum is pinned for the target asset. All of that runs *before*
 The web export rests on **experimental, third-party** foundations. Treat it as
 something to monitor, not set-and-forget.
 
-- **Official .NET web export is the finish line.** The full status, dependency chain,
-  exit criteria and staged migration plan now live in
-  **[WEB_EXPORT_ROADMAP.md](./WEB_EXPORT_ROADMAP.md)** — that's the document to read and
-  keep updated. Short version: LibGodot Core
+- **Official .NET web export is the finish line.** The full status, dependency chain
+  and exit criteria live in **[WEB_EXPORT_UPSTREAM.md](./WEB_EXPORT_UPSTREAM.md)** —
+  that's the document to read and keep updated. Short version: LibGodot Core
   [#110863](https://github.com/godotengine/godot/pull/110863) **merged and shipped in
   4.6**, with [#121502](https://github.com/godotengine/godot/pull/121502) (LibGodot on
   web) and [#118976](https://github.com/godotengine/godot/pull/118976) (.NET on top)
@@ -254,16 +253,14 @@ something to monitor, not set-and-forget.
   4.8 dev snapshots — actively maintained, not stale. Mitigations in place:
   `GODOT_FORK_REPO`/tag are **config** (one-line repoint at a mirror), and the binary
   is **checksum-pinned**. Still outstanding: **mirror the exact editor zip you rely on**
-  to storage you control, so a deleted upstream release can't break CI — tracked as
-  [Phase 0](./WEB_EXPORT_ROADMAP.md#phase-0--reduce-hack-surface-actionable-now-no-upstream-dependency).
+  to storage you control, so a deleted upstream release can't break CI:
+  [`mirror-editor.yml`](../.github/workflows/mirror-editor.yml) does it, and needs one manual run.
 - **Runtime feature gaps can bite silently.** The patched runtime has **no
   GDExtension**, **forced invariant globalization**, and **missing crypto BCL APIs**.
   Code using culture-specific formatting/parsing or `System.Security.Cryptography`
   will work on desktop and **fail only on web**. The smoke test catches a dead boot,
   not subtle feature divergence — if you add such code, test it on web explicitly via
-  `/preview`. A static guard to catch this at PR time is
-  [Phase 0](./WEB_EXPORT_ROADMAP.md#phase-0--reduce-hack-surface-actionable-now-no-upstream-dependency)
-  work and **not yet implemented**.
+  `/preview`. A static guard to catch this at PR time is **not yet implemented**.
 - **Payload & caching.** The build is ~96 MB (54 MB `index.wasm` + 42 MB
   `index.pck`). Vercel already serves it **Brotli-compressed**, and assets use
   `must-revalidate` (ETag → 304), so there's no staleness. The remaining win —
