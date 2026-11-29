@@ -1,7 +1,5 @@
 # Agent Instructions
 
-This document provides context for AI coding assistants working on this project.
-
 ## Project Overview
 
 This is a **Godot 4 C#** procedural maze generation project. It generates 3D mazes using various algorithms and provides visualization and solving capabilities.
@@ -36,73 +34,15 @@ cd benchmarks && dotnet run -c Release -- --job short
 
 ## Architecture
 
-### Dependency Injection
-
-The project uses manual DI via `ServiceContainer.cs`. All services are instantiated in the constructor - no runtime DI framework.
-
-```csharp
-var services = new ServiceContainer();
-var result = services.MazeGenerationFactory.GenerateMaze(settings);
-```
-
-### Key Classes
-
-| Class | Purpose |
-|-------|---------|
-| `MazeSession` | **Godot-free** session state and operations — where behaviour belongs |
-| `GameState` | Thin Godot autoload adapter forwarding to `MazeSession` |
-| `ServiceContainer` | Manual DI container, instantiates all services |
-| `MazeGenerationFactory` | Main entry point for maze generation |
-| `MazeJumper` | Navigate through a generated maze |
-| `ShortestPathSolver` | Dijkstra-based pathfinding |
-
-### Maze Generation Flow
-
-1. `MazeGenerationSettings` → Configuration
-2. `MazeModelFactory` → Creates maze model (Model1/2/3)
-3. `Algorithm.GenerateMaze()` → Carves passages
-4. `DeadEndFiller` → Wraps model for dead-end hiding
-5. `HeuristicsGenerator` → Calculates statistics and shortest path
-6. `MazeGenerationResults` → Final output with maze and stats
-
-### Direction System
-
-Directions are flags-based for efficient storage:
-
-```csharp
-public enum Direction
-{
-    None = 0,
-    Left = 1, Right = 2,
-    Down = 4, Up = 8,
-    Back = 16, Forward = 32
-}
-```
-
-- **X axis**: Left (-X), Right (+X)
-- **Y axis**: Back (-Y), Forward (+Y)
-- **Z axis**: Down (-Z), Up (+Z)
-
-### Coordinate System
-
-In Godot 2D rendering:
-- Positive Y goes **down** on screen
-- Forward (Y+1 in maze) renders as going **down**
-- Back (Y-1 in maze) renders as going **up**
-
-## Test Organization
-
-| File | Purpose |
-|------|---------|
-| `MazeGenerationTests.cs` | Basic maze generation, all algorithms |
-| `MazeConnectivityTests.cs` | Path finding, connectivity verification |
-| `AgentTests.cs` | PerfectAgent, RandomAgent behavior |
-| `MazeComponentTests.cs` | MazeHelper, MazeJumper, utility classes |
-| `EdgeCaseTests.cs` | Small mazes, edge cases, direction parsing |
+Manual DI through `ServiceContainer.cs`; behaviour lives in Godot-free classes (`MazeSession`), and
+Godot nodes are thin adapters (`GameState`). Generation runs settings → model → algorithm →
+dead-end filler → heuristics. Directions are flags (`Left`/`Right` on X, `Back`/`Forward` on Y,
+`Down`/`Up` on Z), and Forward renders *down* the screen. The classes, the flow and the test files are
+in [docs/ARCHITECTURE.md](./docs/ARCHITECTURE.md).
 
 ## File Locations
 
-- Main project: `ProceduralGeneration3DMazes.csproj`
+- Main project: `ProceduralGeneration3DMazes.csproj`; new maze logic goes in `scripts/maze/` (no Godot), wired in `ServiceContainer.cs`
 - Tests: `tests/ProceduralMaze.Tests.csproj`
 - Experiments: `experiments/ProceduralMaze.Experiments.csproj`
 - Benchmarks: `benchmarks/ProceduralMaze.Benchmarks.csproj`
@@ -112,13 +52,6 @@ In Godot 2D rendering:
 - UI code: `scripts/ui/`
 - Web test bridge: `scripts/testing/`
 - Build identity (About screen): `scripts/build/`
-
-## Adding New Features
-
-1. Add maze logic in `scripts/maze/` (pure C#, no Godot dependencies)
-2. Wire up in `ServiceContainer.cs` if new service
-3. Add tests in `tests/`
-4. Add UI in `scripts/ui/` and `scenes/`
 
 ## Testing
 
@@ -161,8 +94,7 @@ var r = new Random().Next(10);
 
 Banned in `scripts/maze/`: `Random.Shared`, `new Random(`, `Guid.NewGuid`,
 `DateTime.Now/UtcNow` (use the injected `ISystemClock`). `RandomnessDisciplineTests`
-enforces this by scanning source and will fail the build with the offending line — it is not
-a style preference, it's the thing that keeps the seed meaningful.
+enforces this by scanning source and fails the build with the offending line.
 
 The only exempt files are `RandomValueGenerator.cs` and `SystemClock.cs`, the designated
 injected sources. Adding to that exemption list adds a global-state escape hatch.
@@ -179,8 +111,7 @@ test suite does. Nothing in the maze pipeline is currently concurrent.
 This project ships a browser build (`maze.ryankelly.dev`) via an **experimental**
 C#→WASM export on a community-patched Godot editor. See
 [docs/WEB_EXPORT.md](./docs/WEB_EXPORT.md) for how it works and
-[docs/WEB_EXPORT_ROADMAP.md](./docs/WEB_EXPORT_ROADMAP.md) for the plan to get onto
-official support.
+[docs/WEB_EXPORT_UPSTREAM.md](./docs/WEB_EXPORT_UPSTREAM.md) for what official support waits on.
 
 **The web runtime is a subset of desktop .NET. These fail *only* in the browser — the
 desktop build and the whole test suite stay green:**
@@ -195,42 +126,13 @@ Prefer `CultureInfo.InvariantCulture` explicitly, and keep `scripts/maze/` free 
 platform-specific BCL calls. If you add anything in the table above, **test it on web
 explicitly** — a green desktop CI proves nothing about the browser build.
 
-**CI step bodies live in script files, not YAML.** Anything beyond a one-line command belongs in
-`.github/scripts/` (workflows) or `.github/actions/export-web/scripts/` (the composite action),
-invoked from a one-line `run:`. Two rules follow from that:
+- **CI step bodies live in script files, not YAML**, and take values through `env:`, never `${{ }}`.
+- **To check a branch on the web, dispatch `web-export.yml` on that ref**, not `/preview`, which
+  always runs the default branch's workflow.
+- **Toolchain versions live only in `.github/web-toolchain.env`**; `Godot.NET.Sdk` must match at
+  patch level, and CI fails on drift.
 
-- **Pass values through `env:`, never `${{ }}` inside the script.** A script file cannot see
-  `${{ ... }}`, and interpolating into a command line is also the injection-prone pattern.
-  `python3 .github/scripts/check-workflow-scripts.py` (run on every PR) fails if a script reads
-  an environment variable its step does not provide — the failure mode is otherwise an empty
-  string and silently wrong behaviour, not an error.
-- **A bare `&` cannot start a YAML scalar** — it is the anchor indicator. Quote the invocation:
-  `run: '& "$env:GITHUB_ACTION_PATH/scripts/x.ps1"'`.
-
-The reason for all of this: a long script inside a block scalar cannot be linted or run outside
-CI, and some constructs simply do not survive it — a PowerShell here-string needs its terminator
-at column 0, which ends the YAML block.
-
-**To deploy and check a branch on the web, dispatch `web-export.yml` on that ref**
-(`deploy_target` defaults to `preview`); an agent can do this through the GitHub API with no
-comment and no owner privileges. Prefer it over commenting `/preview`, which is an
-`issue_comment` trigger and therefore always runs the workflow and smoke script from the
-**default branch** — so it cannot exercise a branch's own changes to either. Read the outcome
-from the run's step summaries (deploy URL, served commit, bridge verdict). If the deploy host is
-unreachable from the agent's sandbox, that is expected — the checks run in CI for exactly that
-reason; do not try to route around the network policy. See
-[docs/BUILD_VERIFICATION.md](./docs/BUILD_VERIFICATION.md).
-
-**Version locking:** the patched editor tag and export templates live in
-`.github/web-toolchain.env`, and `Godot.NET.Sdk` in the `.csproj` must match them at
-patch level. CI fails fast on drift. Never hardcode these versions into workflow files.
-
-**Build identity:** every CI build is stamped with the commit it came from, surfaced on the
-**About** screen, in `build-info.json` beside `index.html`, and in the test bridge state. The
-values come from MSBuild properties CI passes as *environment variables* (the export re-enters
-MSBuild through the Godot editor, so a `-p:` argument would not reach it) and are compiled into
-the assembly by the `GenerateBuildStamp` target — a data file would not survive the export's
-`all_resources` filter. Unstamped local builds say so rather than showing a stale hash. See
+The reasons, the build stamp and how to read a deploy's result are in
 [docs/BUILD_VERIFICATION.md](./docs/BUILD_VERIFICATION.md).
 
 ## Running the Game
@@ -243,59 +145,8 @@ the assembly by the `GenerateBuildStamp` target — a data file would not surviv
 
 ## Performance Testing
 
-The project includes BenchmarkDotNet benchmarks for performance-critical code.
-
-### Running Benchmarks
-
-```bash
-# List all available benchmarks
-cd benchmarks && dotnet run -c Release -- --list flat
-
-# Run all benchmarks (takes several minutes)
-cd benchmarks && dotnet run -c Release
-
-# Run specific benchmark class
-cd benchmarks && dotnet run -c Release -- --filter "*MazeGeneration*"
-
-# Quick run for development
-cd benchmarks && dotnet run -c Release -- --filter "*ShortestPath*" -j short
-
-# When running benchmarks as an AI agent, pipe through tail to reduce output
-cd benchmarks && dotnet run -c Release -- --filter "*ShortestPath*" -j short 2>&1 | tail -30
-```
-
-### Benchmark Categories
-
-| File | Benchmarks |
-|------|------------|
-| `MazeGenerationBenchmarks.cs` | Algorithm comparison (Backtracker, GrowingTree, BinaryTree) at various sizes |
-| `PathfindingBenchmarks.cs` | GraphBuilder and ShortestPathSolver at various maze sizes |
-| `HelperBenchmarks.cs` | ArrayHelper.Shuffle, DirectionsFlagParser performance |
-
-### When Making Performance Changes
-
-**Always benchmark before and after changes:**
-
-1. Run relevant benchmarks before making changes:
-   ```bash
-   cd benchmarks && dotnet run -c Release -- --filter "*YourArea*" --exporters json
-   ```
-
-2. Make your changes
-
-3. Run the same benchmarks after:
-   ```bash
-   cd benchmarks && dotnet run -c Release -- --filter "*YourArea*" --exporters json
-   ```
-
-4. Compare results in `benchmarks/BenchmarkDotNet.Artifacts/`
-
-### Key Performance-Critical Areas
-
-- `ShortestPathSolver.ProcessGraph` - Hybrid Dijkstra: O(n²) for small graphs, PriorityQueue O(n log n) for large graphs (threshold: 1500 nodes)
-- `GrowingTreeAlgorithmLinkedList` - Uses `ElementAt()` which is O(n) on LinkedList
-- `DirectionsFlagParser.SplitDirectionsFromFlag` - Called frequently, allocates arrays
-- Maze generation algorithms - Main user-facing performance
+Benchmark before and after any performance change. How to run them, what each covers and the hot
+paths are in [docs/BENCHMARKS.md](./docs/BENCHMARKS.md).
 
 ## 🛑 Repository Conventions & Workflow Policy
 

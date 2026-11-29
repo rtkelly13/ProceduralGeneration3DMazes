@@ -11,7 +11,7 @@ notes="Mirror of \`$SOURCE_REPO@$TAG\` for the C#/WASM web export.
 
 Byte-identical to upstream and verified against the SHA-256 pinned in
 \`.github/editor-checksums.txt\` before upload. Exists so the export pipeline does not
-depend on a third-party release staying published — see docs/WEB_EXPORT_ROADMAP.md.
+depend on a third-party release staying published — see docs/WEB_EXPORT_UPSTREAM.md.
 
 Not a fork and not modified. To use it, set \`GODOT_FORK_REPO\` in
 \`.github/web-toolchain.env\` to this repository."
