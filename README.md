@@ -177,7 +177,7 @@ dotnet test /p:CollectCoverage=true /p:CoverletOutputFormat=cobertura
 
 ## Legacy Unity Version
 
-The original Unity implementation is preserved on the [`unity-legacy`](../../tree/unity-legacy) branch for historical reference.
+The original Unity implementation is preserved on the [`unity-legacy`](https://github.com/rtkelly13/ProceduralGeneration3DMazes/tree/unity-legacy) branch for historical reference.
 
 ## License
 
