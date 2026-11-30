@@ -1,0 +1,26 @@
+name: docs-check
+
+# Checks the repository's Markdown against the estate docs standard with the shared workflow in
+# rtkelly-labs/foundations: links that leave the repository, broken links, plan headings and files,
+# word budgets, and a missing README or AGENTS.md.
+# https://github.com/rtkelly-labs/foundations/blob/3e38382711311adc0ea879883e39c3e83f754eb8/docs/repo-docs.md
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions: {}
+
+concurrency:
+  group: docs-check-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  docs:
+    permissions:
+      contents: read
+    uses: rtkelly-labs/foundations/.github/workflows/docs.yml@3e38382711311adc0ea879883e39c3e83f754eb8
+    with:
+      foundations-ref: 3e38382711311adc0ea879883e39c3e83f754eb8
+      strict: false
